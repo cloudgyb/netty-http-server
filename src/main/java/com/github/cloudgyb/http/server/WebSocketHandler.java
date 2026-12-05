@@ -6,6 +6,8 @@ import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * WebSocket 会话生命周期管理：握手完成时创建 {@link WebSocketSession}，
@@ -17,11 +19,15 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
  * @author cloudgyb
  */
 public class WebSocketHandler extends SimpleChannelInboundHandler<WebSocketFrame> {
+    private static final Logger log = LoggerFactory.getLogger(WebSocketHandler.class);
     private WebSocketSession session;
 
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {
         if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
+            if (log.isDebugEnabled()) {
+                log.debug("WebSocket connected!");
+            }
             session = new WebSocketSession(ctx.channel());
             ctx.fireUserEventTriggered(session);
             return;
@@ -42,6 +48,9 @@ public class WebSocketHandler extends SimpleChannelInboundHandler<WebSocketFrame
     public void channelInactive(ChannelHandlerContext ctx) {
         if (session != null) {
             session.markClosed();
+        }
+        if (log.isDebugEnabled()) {
+            log.debug("WebSocket disconnected!");
         }
         ctx.fireChannelInactive();
     }
