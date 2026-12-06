@@ -37,14 +37,9 @@ public class HttpServerHandler extends SimpleChannelInboundHandler<HttpObject> {
                             HttpHeaderValues.APPLICATION_X_WWW_FORM_URLENCODED, true);
             if (isXWwwFormEncoded || HttpPostRequestDecoder.isMultipart(request)) {
                 postRequestDecoder = new HttpPostRequestDecoder(request);
-            } else {
-                if (request instanceof HttpContent content) {
-                    cacheBody(ctx, content);
-                } else {
-                    ctx.fireChannelRead(msg);
-                }
             }
-        } else if (msg instanceof HttpContent httpContent) {
+        }
+        if (msg instanceof HttpContent httpContent) {
             boolean isLast = httpContent instanceof LastHttpContent;
             if (postRequestDecoder != null) {
                 postRequestDecoder.offer(httpContent);

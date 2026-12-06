@@ -48,9 +48,9 @@ public class WebSocketHandler extends SimpleChannelInboundHandler<WebSocketFrame
     public void channelInactive(ChannelHandlerContext ctx) {
         if (session != null) {
             session.markClosed();
-        }
-        if (log.isDebugEnabled()) {
-            log.debug("WebSocket disconnected!");
+            if (log.isDebugEnabled()) {
+                log.debug("WebSocket disconnected!");
+            }
         }
         ctx.fireChannelInactive();
     }
