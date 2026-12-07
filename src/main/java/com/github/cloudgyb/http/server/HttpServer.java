@@ -48,9 +48,13 @@ public class HttpServer {
             http11ChannelInitializer.setWebsocketPaths(WEBSOCKET_PATH);
             channelInitializer = http11ChannelInitializer;
         } else if (httpVersion.equals(HttpVersionEnum.H2C)) {
-            channelInitializer = new Http20ChannelInitializer(false);
+            Http20ChannelInitializer http20ChannelInitializer = new Http20ChannelInitializer(false);
+            http20ChannelInitializer.setWebsocketPaths(WEBSOCKET_PATH);
+            channelInitializer = http20ChannelInitializer;
         } else if (httpVersion.equals(HttpVersionEnum.H2)) {
-            channelInitializer = new Http20ChannelInitializer(true);
+            Http20ChannelInitializer http20ChannelInitializer = new Http20ChannelInitializer(true);
+            http20ChannelInitializer.setWebsocketPaths(WEBSOCKET_PATH);
+            channelInitializer = http20ChannelInitializer;
         } else {
             throw new RuntimeException("Unsupported Http Version!");
         }
@@ -62,7 +66,7 @@ public class HttpServer {
             return;
         }
         synchronized (this) {
-            if(isRunning) {
+            if (isRunning) {
                 return;
             }
             isRunning = true;

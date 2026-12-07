@@ -25,10 +25,11 @@ public class WebSocketHandler extends SimpleChannelInboundHandler<WebSocketFrame
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {
         if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
+            String uri = ((WebSocketServerProtocolHandler.HandshakeComplete) evt).requestUri();
             if (log.isDebugEnabled()) {
-                log.debug("WebSocket connected!");
+                log.debug("WebSocket connected! uri:{}", uri);
             }
-            session = new WebSocketSession(ctx.channel());
+            session = new WebSocketSession(uri, ctx.channel());
             ctx.fireUserEventTriggered(session);
             return;
         }
@@ -49,7 +50,7 @@ public class WebSocketHandler extends SimpleChannelInboundHandler<WebSocketFrame
         if (session != null) {
             session.markClosed();
             if (log.isDebugEnabled()) {
-                log.debug("WebSocket disconnected!");
+                log.debug("WebSocket disconnected! sessionId:{}", session.id());
             }
         }
         ctx.fireChannelInactive();

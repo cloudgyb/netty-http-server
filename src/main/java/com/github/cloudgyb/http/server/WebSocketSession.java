@@ -25,14 +25,20 @@ public class WebSocketSession {
 
     private final Channel channel;
     private volatile boolean open = true;
+    private final String uri;
 
-    public WebSocketSession(Channel channel) {
+    public WebSocketSession(String uri, Channel channel) {
         this.channel = channel;
+        this.uri = uri;
         channel.attr(KEY).set(this);
     }
 
     public String id() {
         return channel.id().asShortText();
+    }
+
+    public String getUri() {
+        return uri;
     }
 
     public String remoteAddress() {
