@@ -1,9 +1,7 @@
 package com.github.cloudgyb.http.server;
 
 import io.netty.buffer.ByteBufHolder;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.HttpRequest;
-import io.netty.handler.codec.http.QueryStringDecoder;
+import io.netty.handler.codec.http.*;
 import io.netty.handler.codec.http.multipart.Attribute;
 import io.netty.handler.codec.http.multipart.FileUpload;
 import io.netty.handler.codec.http.multipart.HttpPostRequestDecoder;
@@ -28,6 +26,27 @@ public class DefaultNettyRequest implements NettyRequest {
 
     public DefaultNettyRequest(HttpRequest request) {
         this.request = request;
+    }
+
+    @Override
+    public HttpVersionEnum httpVersion() {
+        boolean isHaveHttp2StreamId = request.headers().contains("x-http2-stream-id");
+        String http2Scheme = request.headers().get("x-http2-scheme");
+        if (isHaveHttp2StreamId) {
+            return "https".equals(http2Scheme) ? HttpVersionEnum.H2 : HttpVersionEnum.H2C;
+        }
+        HttpVersion httpVersion = request.protocolVersion();
+        return HttpVersion.HTTP_1_1.equals(httpVersion) ? HttpVersionEnum.HTTP1_1 : HttpVersionEnum.HTTP1_0;
+    }
+
+    @Override
+    public HttpMethod httpMethod() {
+        return request.method();
+    }
+
+    @Override
+    public String getUri() {
+        return request.uri();
     }
 
     @Override
@@ -129,5 +148,11 @@ public class DefaultNettyRequest implements NettyRequest {
         }
         postRequestDecoder = null;
         body = null;
+    }
+
+    @Override
+    public String toString() {
+        return getClass().getSimpleName()
+                + "(protocol:" + httpVersion() + ",method:" + httpMethod() + ",uri:" + getUri() + ")";
     }
 }

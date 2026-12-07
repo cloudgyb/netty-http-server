@@ -24,14 +24,12 @@ public class HttpRouter extends ChannelInboundHandlerAdapter {
         if (msg instanceof NettyRequest request) {
             logger.info("Received HTTP request: {}", request);
             byte[] bytes = "hello".getBytes(StandardCharsets.UTF_8);
-            DefaultHttpHeaders httpHeaders = new DefaultHttpHeaders();
-            httpHeaders.add("Content-Length", bytes.length);
-            httpHeaders.add("Content-Type", HttpHeaderValues.TEXT_HTML);
-            DefaultHttpResponse httpResponse = new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
-            httpResponse.headers().add(httpHeaders);
-            ctx.writeAndFlush(httpResponse);
-            ctx.writeAndFlush(Unpooled.wrappedBuffer(bytes));
-            ctx.writeAndFlush(DefaultLastHttpContent.EMPTY_LAST_CONTENT);
+            FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1,
+                    HttpResponseStatus.OK, Unpooled.wrappedBuffer(bytes));
+            response.headers()
+                    .set(HttpHeaderNames.CONTENT_LENGTH, bytes.length)
+                    .set(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.TEXT_HTML);
+            ctx.writeAndFlush(response);
             //ctx.close();
         } else if (msg instanceof WebSocketMessage wsMsg) {
             if (wsMsg.isText()) {

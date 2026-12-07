@@ -93,7 +93,7 @@ public class Http20ChannelInitializer extends ChannelInitializer<NioSocketChanne
             ch.pipeline().addLast(sslContext.newHandler(ch.alloc()));
             ch.pipeline().addLast(new ApplicationProtocolNegotiationHandler(ApplicationProtocolNames.HTTP_1_1) {
                 @Override
-                protected void configurePipeline(ChannelHandlerContext ctx, String protocol) throws Exception {
+                protected void configurePipeline(ChannelHandlerContext ctx, String protocol) {
                     if (ApplicationProtocolNames.HTTP_2.equalsIgnoreCase(protocol)) {
                         initH2Pipeline(ctx.pipeline());
                     } else if (ApplicationProtocolNames.HTTP_1_1.equalsIgnoreCase(protocol)) {
@@ -104,7 +104,8 @@ public class Http20ChannelInitializer extends ChannelInitializer<NioSocketChanne
                             ch.pipeline().addLast(new WebSocketHandler());
                         }
                         // custom http handler
-                        ch.pipeline().addLast(new HttpServerHandler());
+                        ch.pipeline().addLast(new HttpServerHandler())
+                                .addLast(new HttpRouter());
                     }
                 }
             });

@@ -2,16 +2,25 @@ package com.github.cloudgyb.http.server;
 
 import io.netty.buffer.ByteBufHolder;
 import io.netty.handler.codec.http.HttpHeaders;
+import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.multipart.FileUpload;
 
 import java.util.List;
 import java.util.Map;
 
 /**
+ * Interface indicating a Netty http Request
+ *
  * @author cloudgyb
  * @since 2026/10/31 17:27
  */
 public interface NettyRequest {
+    HttpVersionEnum httpVersion();
+
+    HttpMethod httpMethod();
+
+    String getUri();
+
     HttpHeaders httpHeaders();
 
     // Query parameters
