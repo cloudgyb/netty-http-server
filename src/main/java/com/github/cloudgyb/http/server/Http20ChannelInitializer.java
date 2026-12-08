@@ -3,14 +3,13 @@ package com.github.cloudgyb.http.server;
 import io.netty.channel.*;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http.HttpServerUpgradeHandler;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
-import io.netty.handler.codec.http2.Http2FrameCodec;
-import io.netty.handler.codec.http2.Http2FrameCodecBuilder;
-import io.netty.handler.codec.http2.Http2MultiplexHandler;
-import io.netty.handler.codec.http2.Http2StreamFrameToHttpObjectCodec;
+import io.netty.handler.codec.http2.*;
 import io.netty.handler.ssl.*;
 import io.netty.pkitesting.CertificateBuilder;
 import io.netty.pkitesting.X509Bundle;
+import io.netty.util.AsciiString;
 
 import javax.net.ssl.SSLException;
 import java.security.PrivateKey;
@@ -110,16 +109,68 @@ public class Http20ChannelInitializer extends ChannelInitializer<NioSocketChanne
                 }
             });
         } else { // h2c
-            initH2Pipeline(ch.pipeline());
+            initH2cPipeline(ch.pipeline());
         }
     }
 
+    /**
+     * h2c pipeline supports both:
+     * <ul>
+     *     <li>HTTP/1.1 upgrade to h2c ("Upgrade: h2c" request header)</li>
+     *     <li>prior knowledge (client sends the HTTP/2 connection preface directly)</li>
+     * </ul>
+     * Plain HTTP/1.1 requests (without upgrade) keep working as well.
+     */
+    private static void initH2cPipeline(ChannelPipeline pipeline) {
+        HttpServerCodec sourceCodec = new HttpServerCodec();
+        HttpServerUpgradeHandler.UpgradeCodecFactory upgradeCodecFactory = protocol -> {
+            if (AsciiString.contentEquals(Http2CodecUtil.HTTP_UPGRADE_PROTOCOL_NAME, protocol)) {
+                return new Http2ServerUpgradeCodec(newFrameCodec(), newMultiplexHandler());
+            }
+            return null;
+        };
+        HttpServerUpgradeHandler upgradeHandler =
+                new HttpServerUpgradeHandler(sourceCodec, upgradeCodecFactory);
+        // used when the client starts HTTP/2 by prior knowledge (connection preface).
+        // The h2 handlers must be inserted right after this handler (not appended to the
+        // end of the pipeline), so that the buffered preface bytes reach the frame codec.
+        ChannelHandler priorKnowledgeHandler = new ChannelInboundHandlerAdapter() {
+            @Override
+            public void handlerAdded(ChannelHandlerContext ctx) {
+                ChannelPipeline p = ctx.pipeline();
+                // Http2MultiplexHandler requires the frame codec to be present when added,
+                // so add the frame codec first and insert the multiplexer right after it.
+                Http2FrameCodec frameCodec = newFrameCodec();
+                p.addAfter(ctx.name(), null, frameCodec);
+                p.addAfter(p.context(frameCodec).name(), null, newMultiplexHandler());
+                p.remove(this);
+            }
+        };
+        // the cleartext handler inserts sourceCodec and upgradeHandler right after itself
+        pipeline.addLast(new CleartextHttp2ServerUpgradeHandler(sourceCodec, upgradeHandler, priorKnowledgeHandler));
+        // fallback for requests that are not upgraded (plain http/1.1)
+        pipeline.addLast(new HttpServerHandler())
+                .addLast(new HttpRouter());
+    }
+
     private static void initH2Pipeline(ChannelPipeline pipeline) {
-        Http2FrameCodec http2FrameCodec = Http2FrameCodecBuilder
+        addH2Handlers(pipeline);
+    }
+
+    private static void addH2Handlers(ChannelPipeline pipeline) {
+        pipeline.addLast(newFrameCodec())
+                .addLast(newMultiplexHandler());
+    }
+
+    private static Http2FrameCodec newFrameCodec() {
+        return Http2FrameCodecBuilder
                 .forServer()
                 .autoAckPingFrame(true)
                 .build();
-        Http2MultiplexHandler http2MultiplexHandler = new Http2MultiplexHandler(new ChannelInitializer<>() {
+    }
+
+    private static Http2MultiplexHandler newMultiplexHandler() {
+        return new Http2MultiplexHandler(new ChannelInitializer<>() {
             @Override
             protected void initChannel(Channel ch) {
                 ch.pipeline()
@@ -128,8 +179,6 @@ public class Http20ChannelInitializer extends ChannelInitializer<NioSocketChanne
                         .addLast(new HttpRouter());
             }
         });
-        pipeline.addLast(http2FrameCodec)
-                .addLast(http2MultiplexHandler);
     }
 
     private void initSslContext() {
